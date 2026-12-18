@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Natillera de Ahorro</title>
+<style>
+:root{--bg:#f8efe3;--sf:#fffaf3;--tx:#3b2a26;--mu:#85706a;--ac:#b3262d;--gn:#3f6b45;--bd:#e8d5c0;--rd:#9c1f1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17221c;--sf:#22312a;--tx:#f7ece0;--mu:#c0ae9c;--ac:#ec5f5f;--gn:#3a7a4a;--bd:#3a4d42;--rd:#ff9a8f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17221c;--sf:#22312a;--tx:#f7ece0;--mu:#c0ae9c;--ac:#ec5f5f;--gn:#3a7a4a;--bd:#3a4d42;--rd:#ff9a8f;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+#app{max-width:1050px;margin:0 auto;padding:14px}h2,h3{margin:.3em 0 .5em}.mu{color:var(--mu)}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+input,select,textarea{padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin:3px 4px 3px 0;max-width:100%}
+button{padding:9px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;cursor:pointer;margin:3px 4px 3px 0}button:disabled{opacity:.4;cursor:not-allowed}
+button.g{background:transparent;color:var(--ac);border:1px solid var(--ac)}button.d{background:var(--rd);color:#fff}button.g.d{background:transparent;color:var(--rd);border-color:var(--rd)}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px}nav button{background:var(--sf);color:var(--tx);border:1px solid var(--bd);white-space:nowrap}nav button.on{background:var(--ac);color:#fff}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px}th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}th{color:var(--mu);font-weight:600;font-size:13px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kp div{background:var(--bg);border-radius:10px;padding:10px}.kp b{display:block;font-size:18px}
+.neg{color:var(--rd)}.big{font-size:22px;font-weight:700;color:var(--ac)}.tag{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--ac);color:#fff;font-size:13px}
+body::before{content:'';position:fixed;inset:0;background-image:var(--pat);background-size:260px 260px;opacity:.5;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;left:0;right:0;top:0;height:8px;background:repeating-linear-gradient(135deg,#c0292f 0 12px,#fffaf3 12px 24px);z-index:5}
+#app{position:relative;z-index:1}.card{box-shadow:0 2px 10px rgba(130,40,30,.10);border-top:3px solid var(--ac)}
+h2{font-family:Georgia,'Times New Roman',serif;color:var(--ac);letter-spacing:.3px}nav button.on{background:var(--gn);border-color:var(--gn)}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}.snow i{position:absolute;top:-24px;font-style:normal;color:var(--ac);opacity:.28;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(40px,112vh) rotate(200deg)}}@media(prefers-reduced-motion:reduce){.snow{display:none}}
+#sbadge{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9;padding:6px 12px;border-radius:99px;font-size:13px;background:var(--sf);border:1px solid var(--bd);color:var(--mu);display:none;cursor:default;max-width:90vw}#sbadge.err{background:var(--rd);color:#fff;border-color:var(--rd);cursor:pointer}#sbadge.pend{color:var(--ac)}
+</style></head><body><div id="app"></div><div id="sbadge"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ====== CONFIGURA AQUÍ TU PROYECTO DE SUPABASE (Project Settings → API) ====== */
+const SUPABASE_URL='https://azpmcpcrxzhpcyxcxtyz.supabase.co',SUPABASE_ANON_KEY='sb_publishable_TjMRWsWxPVF70yfME7VeXw_l_oO4MMr';
+/* ================================================================================ */
+const K='natillera_v1',MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const fresh=()=>Array.from({length:12},()=>({num:'',ok:false,gan:null,gname:'',pot:0,nopago:''}));
+const blank=()=>({cfg:{anio:new Date().getFullYear(),polla:15000,admin:15000,multa:10000,ini:new Date().getMonth(),v:2},socios:[],polla:fresh(),prestamos:[],multas:[],mx:[]});
+let S=blank();
+let ses=false,tab='socios',sel=null,selL=null,liq=null,cf='',mot={},DL=null;
+
+/* ===================== CAPA DE DATOS · SUPABASE ===================== */
+let sb=null,UID=null,OWNER=null,UEMAIL='',MOV=null,MLIM=200,MF='',LAST=null,syncing=false,again=false,sst='ok',serr='',booting=true,lerr='';
+const UU=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TB=[{n:'config',pk:['owner_id']},{n:'socios',pk:['id']},{n:'prestamos',pk:['id']},{n:'pagos_ahorro',pk:['id']},{n:'pagos_polla',pk:['socio_id','mes']},{n:'polla_resultados',pk:['owner_id','mes']},{n:'abonos',pk:['id']},{n:'multas',pk:['id']},{n:'multas_omitidas',pk:['socio_id','mes']}];
+function normLegacy(o){if(!o||!Array.isArray(o.socios))throw 0;
+o.cfg=o.cfg||{};if(!o.cfg.v){o.cfg={anio:o.cfg.anio||new Date().getFullYear(),polla:15000,admin:15000,multa:10000,v:2};o.polla=fresh();o.socios.forEach(s=>{s.pp={};s.liq=null});o.multas=[]}
+if(o.cfg.ini==null)o.cfg.ini=new Date().getMonth();
+o.polla=o.polla&&o.polla.length==12?o.polla:fresh();o.prestamos=o.prestamos||[];o.multas=o.multas||[];o.mx=o.mx||[];
+const M={},id=x=>{if(x==null||x==='')return null;if(!M[x])M[x]=UU.test(x)?x:uid();return M[x]};
+o.socios.forEach(s=>{s.id=id(s.id);s.pl=s.pl||{};s.pp=s.pp||{};s.pagos=s.pagos||[];s.liq=s.liq||null});
+const ok=new Set(o.socios.map(s=>s.id));
+o.prestamos.forEach(p=>{p.id=id(p.id);p.sid=p.sid&&M[p.sid]&&ok.has(M[p.sid])?M[p.sid]:null;p.abonos=p.abonos||[];if(!p.sid&&!p.nom)p.nom='(socio eliminado)'});
+o.multas=o.multas.filter(m=>M[m.sid]&&ok.has(M[m.sid]));o.multas.forEach(m=>{m.id=id(m.id);m.sid=M[m.sid]});
+o.polla.forEach(P=>{if(P.gan)P.gan=id(P.gan)});
+o.mx=o.mx.map(k=>k.split('|')).filter(k=>M[k[0]]&&ok.has(M[k[0]])).map(k=>M[k[0]]+'|'+k[1]);
+delete o.u;return o}
+const normIds=()=>{S.socios.forEach(s=>s.pagos.forEach(p=>{if(!p.id)p.id=uid()}));S.prestamos.forEach(p=>p.abonos.forEach(a=>{if(!a.id)a.id=uid()}))};
+function toRows(){const o=OWNER||UID,R={};TB.forEach(t=>R[t.n]=[]);const c=S.cfg;
+R.config.push({owner_id:o,anio:+c.anio,polla:+c.polla,admin:+c.admin,multa:+c.multa,ini:+c.ini||0});
+S.socios.forEach(s=>{R.socios.push({id:s.id,owner_id:o,nombre:s.nombre,num:s.num||'',fr:s.fr,cuota:+s.cuota||0,liq_motivo:s.liq?s.liq.motivo:null,liq_fecha:s.liq?s.liq.fecha:null,liq_snap:s.liq?s.liq.snap:null});
+s.pagos.forEach(p=>R.pagos_ahorro.push({id:p.id,owner_id:o,socio_id:s.id,fecha:p.d,valor:+p.v}));
+Object.keys(s.pp).forEach(m=>R.pagos_polla.push({socio_id:s.id,mes:+m,owner_id:o,fecha:s.pp[m],con_retraso:!!(s.pl&&s.pl[m])}))});
+S.polla.forEach((P,i)=>R.polla_resultados.push({owner_id:o,mes:i,num:P.num||'',ok:!!P.ok,ganador_id:P.gan||null,ganador_nombre:P.gname||'',premio:+P.pot||0,nopago:P.nopago||''}));
+S.prestamos.forEach(p=>{R.prestamos.push({id:p.id,owner_id:o,socio_id:p.sid||null,nombre_externo:p.nom||'',telefono:p.tel||'',tasa:+p.tasa,monto:+p.monto,meses:+p.meses,fecha:p.fecha||hoy()});p.abonos.forEach(a=>R.abonos.push({id:a.id,owner_id:o,prestamo_id:p.id,fecha:a.d,valor:+a.v}))});
+S.multas.forEach(m=>R.multas.push({id:m.id,owner_id:o,socio_id:m.sid,mes:+m.mes,motivo:m.motivo,fecha:m.fecha||null,pagada:!!m.pag,fecha_pago:m.fpag||null,auto:!!m.auto}));
+S.mx.forEach(k=>{const[a,b]=k.split('|');if(S.socios.some(s=>s.id===a))R.multas_omitidas.push({socio_id:a,mes:+b,owner_id:o})});
+return R}
+const snap=R=>{const M={};TB.forEach(t=>{M[t.n]=new Map(R[t.n].map(r=>[t.pk.map(k=>r[k]).join('|'),r]))});return M};
+function badge(){const b=document.getElementById('sbadge');if(!b)return;b.style.display=ses?'block':'none';b.className=sst;b.textContent=sst=='ok'?'☁ Guardado':sst=='pend'?'☁ Guardando…':'⚠ No se pudo guardar: '+serr+' · toca para reintentar'}
+document.addEventListener('click',ev=>{if(ev.target.id=='sbadge'&&sst=='err')sv()});
+window.addEventListener('beforeunload',ev=>{if(sst!='ok'){ev.preventDefault();ev.returnValue=''}});
+function sv(){if(!ses||!UID)return;normIds();sst='pend';badge();if(syncing){again=true;return}sync()}
+async function sync(){syncing=true;try{do{again=false;const cur=snap(toRows());const ev=diffMov(cur);
+for(const t of TB){const up=[];cur[t.n].forEach((r,k)=>{const o=LAST[t.n].get(k);if(!o||JSON.stringify(o)!==JSON.stringify(r))up.push(r)});
+if(up.length){const{error}=await sb.from(t.n).upsert(up,{onConflict:t.pk.join(',')});if(error)throw error}}
+for(const t of [...TB].reverse()){if(t.n=='config')continue;const gone=[...LAST[t.n]].filter(([k])=>!cur[t.n].has(k)).map(x=>x[1]);if(!gone.length)continue;
+if(t.pk.length==1){const{error}=await sb.from(t.n).delete().in('id',gone.map(r=>r.id));if(error)throw error}
+else for(const r of gone){const{error}=await sb.from(t.n).delete().match(Object.fromEntries(t.pk.map(c=>[c,r[c]])));if(error)throw error}}
+await logMov(ev);LAST=cur}while(again);sst='ok';serr=''}catch(x){sst='err';serr=(x&&x.message)||String(x)}syncing=false;badge()}
+async function loadAll(){const q=t=>sb.from(t).select('*').order('created_at',{ascending:true}).then(r=>{if(r.error)throw r.error;return r.data});
+const[cf,so,pr,pa,pp,po,ab,mu,mo]=await Promise.all(TB.map(t=>q(t.n)));const n=blank();
+if(cf[0]){const c=cf[0];n.cfg={anio:c.anio,polla:+c.polla,admin:+c.admin,multa:+c.multa,ini:c.ini,v:2}}
+n.socios=so.map(r=>({id:r.id,nombre:r.nombre,num:r.num,fr:r.fr,cuota:+r.cuota,pagos:[],pp:{},pl:{},liq:r.liq_motivo?{motivo:r.liq_motivo,fecha:r.liq_fecha,snap:r.liq_snap}:null}));
+const by=Object.fromEntries(n.socios.map(s=>[s.id,s]));
+pa.forEach(r=>by[r.socio_id]&&by[r.socio_id].pagos.push({id:r.id,d:r.fecha,v:+r.valor}));
+pp.forEach(r=>{const s=by[r.socio_id];if(s){s.pp[r.mes]=r.fecha;if(r.con_retraso)s.pl[r.mes]=true}});
+po.forEach(r=>{n.polla[r.mes]={num:r.num,ok:r.ok,gan:r.ganador_id,gname:r.ganador_nombre,pot:+r.premio,nopago:r.nopago}});
+const lb2={};n.prestamos=pr.map(r=>{const p={id:r.id,sid:r.socio_id,nom:r.nombre_externo,tel:r.telefono,tasa:+r.tasa,monto:+r.monto,meses:r.meses,fecha:r.fecha,abonos:[]};lb2[p.id]=p;return p});
+ab.forEach(r=>lb2[r.prestamo_id]&&lb2[r.prestamo_id].abonos.push({id:r.id,d:r.fecha,v:+r.valor}));
+n.multas=mu.map(r=>({id:r.id,sid:r.socio_id,mes:r.mes,motivo:r.motivo,fecha:r.fecha,pag:r.pagada,fpag:r.fecha_pago||undefined,auto:r.auto||undefined}));
+n.mx=mo.map(r=>r.socio_id+'|'+r.mes);
+S=n;LAST=snap(toRows());if(!cf[0])LAST.config=new Map();sst='ok'}
+async function enter(u){UID=u.id;UEMAIL=u.email||'';OWNER=u.id;try{const{data}=await sb.rpc('dueno_compartido');if(data)OWNER=data}catch(x){}booting=true;R();try{await loadAll();ses=true;booting=false;lerr='';
+if(!S.socios.length&&!S.prestamos.length){try{const old=JSON.parse(localStorage.getItem(K));if(old&&old.socios&&old.socios.length&&confirm('Encontré datos de la natillera guardados en este navegador ('+old.socios.length+' socios). ¿Quieres importarlos a Supabase?')){S=normLegacy(old)}}catch(x){}}
+sv()}catch(x){ses=false;lerr='No se pudieron cargar los datos: '+((x&&x.message)||x)+'. ¿Ya ejecutaste el SQL del esquema?';booting=false}R();badge()}
+async function boot(){if(!/^https:\/\/.+\.supabase\.co/.test(SUPABASE_URL)||SUPABASE_ANON_KEY.startsWith('TU_')){booting=false;lerr='Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY al inicio del archivo.';R();return}
+sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+try{const{data}=await sb.auth.getSession();if(data.session){await enter(data.session.user);return}}catch(x){lerr=String((x&&x.message)||x)}
+booting=false;R()}
+async function login(){er.textContent='';const{data,error}=await sb.auth.signInWithPassword({email:v('lu').trim(),password:v('lp')});if(error){er.textContent=error.message;return}await enter(data.user)}
+async function signup(){er.textContent='';if(v('lp').length<6){er.textContent='La contraseña debe tener mínimo 6 caracteres';return}const{data,error}=await sb.auth.signUp({email:v('lu').trim(),password:v('lp')});if(error){er.textContent=error.message;return}if(data.session)await enter(data.user);else er.textContent='Cuenta creada. Revisa tu correo para confirmarla y luego ingresa.'}
+async function out(){try{await sb.auth.signOut()}catch(x){}ses=false;UID=null;OWNER=null;MOV=null;S=blank();sel=selL=liq=null;lerr='';R();badge()}
+
+/* ===================== BITÁCORA DE MOVIMIENTOS ===================== */
+const nomS=id=>{const x=S.socios.find(s=>s.id===id);if(x)return x.nombre;const r=LAST&&LAST.socios&&LAST.socios.get(id);return r?r.nombre:'(socio)'};
+const nomP=id=>{const p=S.prestamos.find(x=>x.id===id);if(p)return p.sid?nomS(p.sid):(p.nom||'(externo)');const r=LAST&&LAST.prestamos&&LAST.prestamos.get(id);return r?(r.socio_id?nomS(r.socio_id):(r.nombre_externo||'(externo)')):'(préstamo)'};
+function descMov(t,a,r,o){const x=a=='eliminó'?o:r,V=n=>f(+n),M=m=>MES[+m]||m;
+switch(t){
+case'socios':return a=='creó'?'Agregó al socio '+x.nombre:a=='eliminó'?'Eliminó al socio '+x.nombre:(r.liq_motivo&&!o.liq_motivo?'Liquidó a '+x.nombre+' ('+r.liq_motivo+')':'Modificó al socio '+x.nombre);
+case'pagos_ahorro':return (a=='creó'?'Registró ahorro de ':a=='eliminó'?'Eliminó ahorro de ':'Modificó ahorro de ')+V(x.valor)+' ('+fd(x.fecha)+') · '+nomS(x.socio_id);
+case'pagos_polla':return (a=='creó'?'Registró polla de ':a=='eliminó'?'Eliminó polla de ':'Modificó polla de ')+M(x.mes)+(x.con_retraso?' (con retraso)':'')+' · '+nomS(x.socio_id);
+case'polla_resultados':return 'Polla de '+M(x.mes)+': '+(r&&r.ok?('jugada · ganador '+(r.ganador_nombre||'ninguno')+' · premio '+V(r.premio)):'actualizada');
+case'prestamos':return (a=='creó'?'Registró préstamo de ':a=='eliminó'?'Eliminó préstamo de ':'Modificó préstamo de ')+V(x.monto)+' al '+x.tasa+'% · '+(x.socio_id?nomS(x.socio_id):(x.nombre_externo||'(externo)'));
+case'abonos':return (a=='creó'?'Registró abono de ':a=='eliminó'?'Eliminó abono de ':'Modificó abono de ')+V(x.valor)+' ('+fd(x.fecha)+') · préstamo de '+nomP(x.prestamo_id);
+case'multas':return a=='creó'?'Registró multa ('+x.motivo+', '+M(x.mes)+') · '+nomS(x.socio_id):a=='eliminó'?'Eliminó multa ('+x.motivo+', '+M(x.mes)+') · '+nomS(x.socio_id):(r.pagada&&!o.pagada?'Marcó multa como pagada · ':'Modificó multa · ')+nomS(x.socio_id);
+case'multas_omitidas':return (a=='creó'?'Omitió la multa automática de ':'Restauró la multa automática de ')+M(x.mes)+' · '+nomS(x.socio_id);
+case'config':return 'Cambió la configuración ('+x.anio+')';
+}return a+' en '+t}
+function diffMov(cur){const ev=[];
+for(const t of TB){const L=LAST[t.n]||new Map();
+cur[t.n].forEach((r,k)=>{const o=L.get(k);if(!o)ev.push({t:t.n,a:'creó',k,r,o:null});else if(JSON.stringify(o)!==JSON.stringify(r))ev.push({t:t.n,a:'modificó',k,r,o})});
+L.forEach((o,k)=>{if(!cur[t.n].has(k))ev.push({t:t.n,a:'eliminó',k,r:null,o})})}
+return ev.map(x=>({user_id:UID,user_email:UEMAIL,tabla:x.t,accion:x.a,registro_id:x.k,descripcion:descMov(x.t,x.a,x.r,x.o),detalle:{antes:x.o,despues:x.r}}))}
+async function logMov(rows){if(!rows.length)return;try{for(let i=0;i<rows.length;i+=300){const{error}=await sb.from('movimientos').insert(rows.slice(i,i+300));if(error)throw error}MOV=null}catch(x){console.warn('No se pudo guardar la bitácora:',x)}}
+async function loadMov(){try{let q=sb.from('movimientos').select('id,created_at,user_email,tabla,accion,descripcion').order('created_at',{ascending:false}).limit(MLIM);if(MF)q=q.eq('user_email',MF);const{data,error}=await q;if(error)throw error;MOV=data}catch(x){MOV=[];alert('No se pudieron cargar los movimientos: '+((x&&x.message)||x)+'. ¿Ya ejecutaste el SQL de la tabla movimientos?')}R()}
+function vMv(C){if(MOV===null){loadMov();return '<div class=card><h3>Movimientos</h3><p class=mu>Cargando…</p></div>'}
+const us=[...new Set([MF,...MOV.map(m=>m.user_email)].filter(Boolean))];
+return `<div class=card><h3>📜 Movimientos de los usuarios</h3><p class=mu>Cada cambio guardado queda registrado con quién lo hizo y cuándo. Esta bitácora no se puede editar ni borrar.</p>
+<select onchange="MF=this.value;MOV=null;R()"><option value="">Todos los usuarios</option>${us.map(u=>`<option ${u==MF?'selected':''}>${e(u)}</option>`).join('')}</select>
+<button class=g onclick="MOV=null;R()">↻ Actualizar</button><button class=g onclick="expMov()">⬇ Exportar CSV</button>
+${tb(['Fecha y hora','Usuario','Acción','Detalle'],MOV.map(m=>[new Date(m.created_at).toLocaleString('es-CO'),e(m.user_email||'—'),e(m.accion),e(m.descripcion||m.tabla)]))}
+${MOV.length>=MLIM?'<button class=g onclick="MLIM+=200;MOV=null;R()">Ver más</button>':''}</div>`}
+function expMov(){if(!MOV||!MOV.length)return;const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';const csv='\ufeff'+['Fecha,Usuario,Acción,Detalle',...MOV.map(m=>[new Date(m.created_at).toLocaleString('es-CO'),m.user_email,m.accion,m.descripcion].map(q).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='movimientos_natillera_'+hoy()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+async function guardarYa(){if(!ses||!UID)return;normIds();sst='pend';badge();while(syncing)await new Promise(r=>setTimeout(r,150));await sync();MOV=null;if(sst=='ok'){alert('✅ Registros y movimientos guardados en la nube.');if(tab=='mov')R()}else alert('⚠ No se pudo guardar: '+serr)}
+async function recargar(){try{await loadAll();R()}catch(x){alert('No se pudo recargar: '+((x&&x.message)||x))}}
+
+const e=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=n=>'$'+Math.round(n||0).toLocaleString('es-CO'),v=id=>document.getElementById(id).value,sum=a=>a.reduce((x,y)=>x+y,0);
+const uid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c=='x'?r:r&3|8).toString(16)}),hoy=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const fd=d=>{if(!d)return '—';const[y,m,x]=d.split('-');return +x+' de '+MES[m-1].toLowerCase()+' de '+y};
+const addM=(d,k)=>{const t=new Date(d+'T12:00:00');t.setMonth(t.getMonth()+k);return t.toISOString().slice(0,10)};
+const dt=id=>`<input type=date id=${id} value=${hoy()} oninput="lb('${id}')"> <span class=mu id=${id}_l>${fd(hoy())}</span>`;
+const lb=id=>{document.getElementById(id+'_l').textContent=fd(v(id))};
+const mo=()=>MES.map((m,i)=>`<option value=${i} ${i==new Date().getMonth()?'selected':''}>${m}</option>`).join('');
+const tb=(h,r)=>`<div class=w><table><tr>${h.map(x=>`<th>${x}`).join('')}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${c}`).join('')}</tr>`).join('')}</table></div>`;
+const kp=a=>`<div class=kp>${a.map(x=>`<div>${x[0]}<b class="${x[2]||''}">${x[1]}</b></div>`).join('')}</div>`;
+function calc(){const pv=+S.cfg.polla,ad=+S.cfg.admin;
+const L=S.prestamos.map(p=>{const me=effM(p),i=p.monto*p.tasa/100*me,t=p.monto+i,pg=sum(p.abonos.map(a=>a.v)),q=Math.min(pg,t);return{...p,me,cuota:p.monto*(1+p.tasa/100*p.meses)/p.meses,i,t,pg,saldo:Math.max(0,t-pg),real:q*i/t,cap:q*p.monto/t}});
+const pool=sum(L.map(l=>l.real)),shN=S.socios.filter(s=>!(s.liq&&s.liq.motivo=='retiro')).length;
+const R=S.socios.map(s=>{const mt=s.liq?s.liq.motivo:(mot[s.id]||'fin');
+const ahm=MES.map((_,i)=>sum(s.pagos.filter(p=>+p.d.slice(5,7)-1==i).map(p=>p.v)));
+const ah=sum(s.pagos.map(p=>p.v)),pa=sum(S.polla.map((P,i)=>s.pp[i]&&((s.pl&&s.pl[i])||(P.ok&&!P.gan))?pv:0)),pr=sum(S.polla.map(P=>P.gan===s.id?P.pot:0));
+const deu=sum(L.filter(l=>l.sid===s.id).map(l=>l.saldo)),mu=sum(S.multas.filter(m=>m.sid===s.id&&!m.pag).map(()=>+S.cfg.multa)),sh=mt=='retiro'?0:(shN?pool/shN:0);
+const b={ah,pa,pr,sh,deu,ad,mu,tot:ah+pa+pr+sh-deu-ad-mu};
+return{s,mt,ahm,pollas:Object.keys(s.pp).length*pv,esp:(s.fr=='q'?24:12)*s.cuota,...b,...(s.liq?s.liq.snap:{})}});
+const mp=sum(S.multas.filter(m=>m.pag).map(()=>+S.cfg.multa)),rec=sum(S.socios.map(s=>Object.keys(s.pp).length*pv)),prem=sum(S.polla.map(P=>P.gan?P.pot:0)),ab=sum(L.map(l=>l.pg)),pre=sum(L.map(l=>l.monto)),act=sum(L.map(l=>l.monto-l.cap)),ent=sum(R.filter(r=>r.s.liq).map(r=>r.tot));
+return{n:S.socios.length,L,R,pool,shN,mp,rec,prem,ab,pre,act,ent,tAh:sum(R.map(r=>r.ah+r.pa)),sh:shN?pool/shN:0,caja:sum(R.map(r=>r.ah))+rec-prem+ab-pre+mp-ent}}
+function resT(i,r){const P=S.polla[i],s=r.s;if(s.pp[i]&&s.pl&&s.pl[i])return 'Pagó con retraso: no juega, '+f(S.cfg.polla)+' al ahorro';if(!P.ok)return 'Pendiente de jugar';if(P.gan===s.id)return 'GANÓ '+f(P.pot);if(!s.pp[i])return P.nopago===s.nombre?'Su número salió pero NO pagó polla':'No pagó polla';return P.gan?'No ganó (ganó '+P.gname+')':'Sin ganador: '+f(S.cfg.polla)+' pasa al ahorro'}
+const fAh=(s,i)=>s.pagos.filter(p=>+p.d.slice(5,7)-1==i).map(p=>fd(p.d)+' ('+f(p.v)+')').join('; ')||'—';
+const mm=r=>MES.map((m,i)=>[m,f(r.ahm[i]),fAh(r.s,i),r.s.pp[i]?fd(r.s.pp[i])+(r.s.pl&&r.s.pl[i]?' (con retraso)':''):'No pagó',resT(i,r)]);
+function sch(l){let rem=l.pg;return Array.from({length:l.me},(_,k)=>{const c=k<l.meses?l.cuota:l.monto*l.tasa/100,p=Math.min(c,Math.max(0,rem));rem-=p;const vc=addM(l.fecha,k+1);return[(k+1)+(k>=l.meses?' (mora)':''),fd(vc),f(c),f(p),f(c-p),p>=c-.5?'Pagada':(vc<hoy()?'VENCIDA':'Pendiente')]})}
+function effM(p){const em=d=>{const a=new Date(p.fecha+'T12:00:00'),b=new Date(d+'T12:00:00');let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(b.getDate()>a.getDate())m++;return Math.max(0,m)};let c=0;for(const a of [...p.abonos].sort((x,y)=>x.d<y.d?-1:1)){c+=a.v;const m=Math.max(p.meses,em(a.d));if(c>=p.monto*(1+p.tasa/100*m)-.5)return m}return Math.max(p.meses,em(hoy()))}
+function pend(s){const y=+S.cfg.anio,t=new Date(),cy=t.getFullYear(),last=y<cy?11:(y>cy?-1:t.getMonth()),ini=+S.cfg.ini||0,q=s.fr=='q'?2:1,pm=[];for(let i=ini;i<=last;i++)if(!s.pp[i])pm.push(MES[i]);const paid=sum(s.pagos.filter(p=>p.d>=y+'-'+String(ini+1).padStart(2,'0')+'-01').map(p=>p.v));return{ah:Math.max(0,s.cuota*q*Math.max(0,last-ini+1)-paid),pm}}
+function autoM(){const y=+S.cfg.anio,ini=+S.cfg.ini||0,td=hoy(),p2=n=>String(n).padStart(2,'0');S.mx=S.mx||[];let ch=0;S.socios.forEach(s=>{if(s.liq||!s.cuota)return;const q=s.fr=='q'?2:1,a=y+'-'+p2(ini+1)+'-01';for(let i=ini;i<12;i++){const dl=y+'-'+p2(i+1)+'-'+p2(new Date(y,i+1,0).getDate());if(td<=dl)break;const paid=sum(s.pagos.filter(p=>p.d>=a&&p.d<=dl).map(p=>p.v));if(paid<s.cuota*q*(i-ini+1)-.5&&!S.multas.some(m=>m.sid===s.id&&m.mes===i&&m.motivo=='Ahorro vencido')&&!S.mx.includes(s.id+'|'+i)){S.multas.push({id:uid(),sid:s.id,mes:i,motivo:'Ahorro vencido',fecha:td,pag:false,auto:true});ch=1}}});if(ch)sv()}
+function alarma(C){const al=C.R.filter(r=>!r.s.liq).map(r=>({r,p:pend(r.s)})).filter(x=>x.p.ah>0||x.p.pm.length);if(!al.length)return '<div class=card>✅ Todos los socios están al día.</div>';return `<div class=card style="border-top-color:var(--rd)"><h3 class=neg>⚠ Alarma: pagos pendientes</h3>${tb(['Socio','Ahorro pendiente','Polla pendiente',''],al.map(x=>[e(x.r.s.nombre),x.p.ah>0?'<b class=neg>'+f(x.p.ah)+'</b>':'—',x.p.pm.length?x.p.pm.join(', '):'—',`<button class=g onclick="sel='${x.r.s.id}';R()">Panel</button>`]))}</div>`}
+function vA(C){const m=+S.cfg.multa,mc=S.multas.filter(x=>x.pag),mn=S.multas.filter(x=>!x.pag),ad=C.n*S.cfg.admin;return `<div class=card><h3>Panel de administración</h3>${kp([['Socios',C.n],['Administración anual ('+f(S.cfg.admin)+' por socio)',f(ad)],['Multas cobradas ('+mc.length+')',f(C.mp)],['GANANCIA TOTAL DE ADMINISTRACIÓN',f(ad+C.mp),'big'],['Multas por cobrar ('+mn.length+')',f(mn.length*m),'neg']])}<p class=mu>La administración se descuenta a cada socio en su liquidación. Las multas no hacen parte del ahorro.</p></div><div class=card><h3>Por socio</h3>${tb(['Socio','Administración','Multas pagadas','Multas pendientes','Total'],C.R.map(r=>{const a=S.multas.filter(x=>x.sid===r.s.id&&x.pag).length*m,b=S.multas.filter(x=>x.sid===r.s.id&&!x.pag).length*m;return[e(r.s.nombre),f(S.cfg.admin),f(a),f(b),f(S.cfg.admin+a)]}))}</div><div class=card><h3>Multas cobradas</h3>${tb(['Socio','Mes','Motivo','Fecha de pago','Valor'],mc.map(x=>[e(nmS(x.sid)),MES[x.mes],e(x.motivo),fd(x.fpag),f(m)]))}</div>`}
+async function pdf(fn,title,secs){try{const doc=new window.jspdf.jsPDF();doc.setFontSize(16);doc.text(title,14,16);doc.setFontSize(9);doc.text('Natillera '+S.cfg.anio+' · Generado el '+fd(hoy()),14,22);let y=28;
+for(const s of secs){if(y>255){doc.addPage();y=16}doc.setFontSize(11);doc.setFont(undefined,'bold');doc.text(s.h,14,y+4);doc.setFont(undefined,'normal');doc.autoTable({startY:y+7,head:s.head?[s.head]:undefined,body:s.body,styles:{fontSize:8.5},headStyles:{fillColor:[29,122,85]},margin:{left:14,right:14}});y=doc.lastAutoTable.finalY+8}
+doc.save(fn)}catch(x){if(!x||x.code!=='declined')alert('No se pudo generar el PDF'+(x&&x.message?': '+x.message:''))}}
+function R(){const a=document.getElementById('app');if(booting){a.innerHTML='<div class=card style="max-width:340px;margin:12vh auto"><h2>🎅 Natillera de Ahorro 🎄</h2><p class=mu>Cargando…</p></div>';return}
+if(!ses){a.innerHTML=`<div class=card style="max-width:340px;margin:12vh auto"><h2>🎅 Natillera de Ahorro 🎄</h2><p class=mu>Ingresa con tu correo para administrar</p><input id=lu type=email placeholder="Correo" autocomplete=email style="width:100%"><input id=lp type=password placeholder="Contraseña" autocomplete=current-password style="width:100%" onkeydown="if(event.key=='Enter')login()"><br><button onclick="login()">Ingresar</button><button class=g onclick="signup()">Crear cuenta</button><p id=er class=neg>${e(lerr)}</p></div>`;return}
+autoM();const C=calc(),T=[['socios','Socios'],['conta','Contabilidad'],['polla','Polla'],['prest','Préstamos'],['multas','Multas'],['adm','Admón'],['liq','Liquidación'],['mov','Movimientos'],['cfg','Config']];
+a.innerHTML=`<h2>🎄 Natillera ${S.cfg.anio} 🎁</h2><nav>${T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';cf='';if(tab=='mov')MOV=null;R()">${t[1]}</button>`).join('')}<button onclick="guardarYa()">💾 Guardar ahora</button><button class=g onclick="out()">Salir</button></nav>`+({socios:vS,conta:vC,polla:vP,prest:vL,multas:vM,adm:vA,liq:vQ,mov:vMv,cfg:vF})[tab](C)}
+/* SOCIOS */
+function vS(C){let h=alarma(C)+`<div class=card><h3>Nuevo socio</h3><input id=sn placeholder="Nombre"><input id=sq placeholder="N° de polla" size=8><select id=sf><option value=m>Ahorra cada mes</option><option value=q>Ahorra cada 15 días</option></select><input id=sc type=number placeholder="Cuota de ahorro"><button onclick=addS()>Agregar</button></div>
+<div class=card><h3>Socios (${C.n})</h3>${tb(['Nombre','Polla','Frecuencia','Cuota','Ahorrado','Estado',''],C.R.map(r=>[e(r.s.nombre),e(r.s.num),r.s.fr=='q'?'Quincenal':'Mensual',f(r.s.cuota),f(r.ah),r.s.liq?'Liquidado':'Activo',`<button class=g onclick="sel='${r.s.id}';R()">Panel</button>`]))}</div>`;
+const r=C.R.find(x=>x.s.id===sel);return h+(r?panel(r,C):'')}
+function addS(){if(!v('sn'))return;S.socios.push({id:uid(),nombre:v('sn'),num:v('sq'),fr:v('sf'),cuota:+v('sc')||0,pagos:[],pp:{},pl:{},liq:null});sv();R()}
+function panel(r,C){const s=r.s,ls=C.L.filter(l=>l.sid===s.id),mu=S.multas.filter(m=>m.sid===s.id);
+return `<div class=card><h3>Panel de ahorros — ${e(s.nombre)} ${s.liq?'<span class=tag>Liquidado</span>':''}</h3>${kp([['N° de polla',e(s.num)||'—'],['Ahorro ('+(s.fr=='q'?'quincenal':'mensual')+' '+f(s.cuota)+')',f(r.ah)],['Esperado en el año',f(r.esp)],['Pollas pagadas',f(r.pollas)],['Polla pasada al ahorro',f(r.pa)],['Premios de polla',f(r.pr)],['Ganancia por intereses',f(r.sh)],['Préstamos pendientes',f(r.deu),'neg'],['Multas pendientes',f(r.mu),'neg'],['Administración (año)','-'+f(r.ad),'neg']])}
+<p>Neto a recibir hoy: <span class=big>${f(r.tot)}</span></p>
+<h3>Registrar ahorro</h3>${dt('pf')}<input id=pm type=number placeholder="Valor" value="${s.cuota||''}"><button onclick="addP('${s.id}')">Registrar ahorro</button>
+<h3>Registrar pago de polla (${f(S.cfg.polla)})</h3><select id=ppm>${mo()}</select><select id=ppt><option value=n>Pagar normal (juega)</option><option value=r>Pagar con retraso (no juega)</option></select>${dt('ppf')}<button onclick="addPo('${s.id}')">Registrar polla</button>
+<h3>Mes a mes</h3>${tb(['Mes','Ahorro del mes','Fechas del ahorro','Polla pagada el','Resultado de la polla'],mm(r).map(x=>x.map(e)))}
+<p class=mu>Total ahorrado ${f(r.ah)} · Pollas pagadas ${f(r.pollas)}</p>
+<h3>Pagos de ahorro registrados</h3>${tb(['Fecha','Valor',''],s.pagos.map((p,i)=>[fd(p.d),f(p.v),`<button class="g d" onclick="delP('${s.id}',${i})">×</button>`]))}
+<h3>Pollas pagadas</h3>${tb(['Mes','Fecha de pago','Tipo',''],Object.keys(s.pp).map(Number).sort((a,b)=>a-b).map(i=>[MES[i],fd(s.pp[i]),s.pl&&s.pl[i]?'Con retraso (no juega)':'Normal (juega)',`<button class="g d" onclick="delPo('${s.id}',${i})">×</button>`]))}
+${ls.length?`<h3>Préstamos</h3>${tb(['Monto','Tasa','Desembolso','Cuota mensual','Saldo'],ls.map(l=>[f(l.monto),l.tasa+'%',fd(l.fecha),f(l.cuota),f(l.saldo)]))}`:''}
+${mu.length?`<h3>Multas</h3>${tb(['Mes','Motivo','Fecha','Estado'],mu.map(m=>[MES[m.mes],e(m.motivo),fd(m.fecha),m.pag?'Pagada':'Pendiente']))}`:''}
+<button onclick="pS('${s.id}')">⬇ Descargar historial en PDF</button><button class=g onclick="sel=null;R()">Cerrar</button></div>`}
+function addP(id){const m=+v('pm');if(!m||!v('pf'))return;S.socios.find(x=>x.id===id).pagos.push({d:v('pf'),v:m});sv();R()}
+function delP(id,i){S.socios.find(x=>x.id===id).pagos.splice(i,1);sv();R()}
+function addPo(id){const s=S.socios.find(x=>x.id===id),m=v('ppm');s.pp[m]=v('ppf');s.pl=s.pl||{};if(v('ppt')=='r')s.pl[m]=true;else delete s.pl[m];sv();R()}
+function delPo(id,i){const s=S.socios.find(x=>x.id===id);delete s.pp[i];if(s.pl)delete s.pl[i];sv();R()}
+function pS(id){const C=calc(),r=C.R.find(x=>x.s.id===id),s=r.s;pdf('historial_'+s.nombre.replace(/\s+/g,'_')+'.pdf','Historial de '+s.nombre,[
+{h:'Resumen',body:[['N° de polla',s.num||'—'],['Frecuencia / cuota',(s.fr=='q'?'Quincenal ':'Mensual ')+f(s.cuota)],['Ahorros',f(r.ah)],['Pollas pagadas',f(r.pollas)],['Polla pasada al ahorro',f(r.pa)],['Premios de polla',f(r.pr)],['Ganancia por intereses',f(r.sh)],['Préstamos pendientes','-'+f(r.deu)],['Multas pendientes','-'+f(r.mu)],['Administración','-'+f(r.ad)],['NETO',f(r.tot)]]},
+{h:'Mes a mes',head:['Mes','Ahorro','Fechas ahorro','Polla pagada','Resultado polla'],body:mm(r)},
+{h:'Pagos de ahorro',head:['Fecha','Valor'],body:s.pagos.map(p=>[fd(p.d),f(p.v)])}])}
+/* CONTABILIDAD */
+function vC(C){const k=[['Socios',C.n],['Ahorro total (con polla)',f(C.tAh)],['Total prestado durante el año',f(C.pre)],['Total prestado al momento (activos, fuera de caja)',f(C.act)],['Por cobrar (capital + interés)',f(sum(C.L.map(l=>l.saldo)))],['Abonos recibidos',f(C.ab)],['Intereses ganados',f(C.pool)],['Ganancia por socio',f(C.sh)],['Pollas recaudadas',f(C.rec)],['Premios entregados',f(C.prem)],['Multas cobradas (administración)',f(C.mp)],['Administración ('+f(S.cfg.admin)+' x socio)',f(C.n*S.cfg.admin)],['Entregado en liquidaciones',f(C.ent)],['Caja disponible',f(C.caja),C.caja<0?'neg':'']];
+return `<div class=card><h3>Contabilidad general</h3>${kp(k)}<br><button onclick=pC()>⬇ Descargar contabilidad en PDF</button></div><div class=card><h3>Resumen por socio</h3>${tb(['Socio','Ahorro','Polla al ahorro','Premios','Deuda','Intereses'],C.R.map(r=>[e(r.s.nombre),f(r.ah),f(r.pa),f(r.pr),f(r.deu),f(r.sh)]))}</div>`}
+function pC(){const C=calc();pdf('contabilidad_'+S.cfg.anio+'.pdf','Contabilidad general',[{h:'Totales',body:[['Socios',C.n],['Ahorro total (con polla)',f(C.tAh)],['Total prestado durante el año',f(C.pre)],['Total prestado al momento (activos)',f(C.act)],['Por cobrar',f(sum(C.L.map(l=>l.saldo)))],['Abonos recibidos',f(C.ab)],['Intereses ganados',f(C.pool)],['Ganancia por socio',f(C.sh)],['Pollas recaudadas',f(C.rec)],['Premios entregados',f(C.prem)],['Multas cobradas',f(C.mp)],['Administración',f(C.n*S.cfg.admin)],['Entregado en liquidaciones',f(C.ent)],['Caja disponible',f(C.caja)]]},
+{h:'Por socio',head:['Socio','Ahorro','Polla al ahorro','Premios','Deuda','Intereses'],body:C.R.map(r=>[r.s.nombre,f(r.ah),f(r.pa),f(r.pr),f(r.deu),f(r.sh)])},
+{h:'Préstamos',head:['Prestatario','Monto','Interés','Abonado','Saldo'],body:C.L.map(l=>[l.sid?nmS(l.sid):l.nom,f(l.monto),f(l.i),f(l.pg),f(l.saldo)])}])}
+const nmS=id=>(S.socios.find(s=>s.id===id)||{}).nombre||'—';
+/* POLLA */
+function vP(C){const pv=+S.cfg.polla;return `<div class=card><h3>Polla mensual</h3><p class=mu>Valor por socio: ${f(pv)}. El premio es lo recaudado ese mes. Solo gana quien pagó su polla; si no hay ganador, cada polla pagada pasa al ahorro de su socio.</p>${tb(['Mes','Juegan (pago normal)','Premio','N° ganador','Resultado',''],S.polla.map((m,i)=>{const np=S.socios.filter(s=>s.pp[i]&&!(s.pl&&s.pl[i])).length;return[MES[i],np+' de '+C.n,f(np*pv),`<input id=pn${i} size=6 value="${e(m.num)}" ${m.ok?'disabled':''}>`,m.ok?(m.gan?`Ganó ${e(m.gname)}: ${f(m.pot)}`:(m.nopago?`N° de ${e(m.nopago)} no pagó polla a tiempo (o pagó con retraso) → sin ganador, al ahorro`:'Sin ganador → al ahorro de quienes pagaron')):'Pendiente',m.ok?`<button class=g onclick="rp(${i})">Reabrir</button>`:`<button onclick="jp(${i})">Registrar</button>`]}))}<button onclick=pP()>⬇ Descargar polla en PDF</button></div>
+<div class=card><h3>Pollas pagadas por socio</h3>${tb(['Socio',...MES.map(m=>m.slice(0,3))],C.R.map(r=>[e(r.s.nombre),...MES.map((_,i)=>r.s.pp[i]?(r.s.pl&&r.s.pl[i]?'Ret.':'✓'):'—')]))}</div>`}
+function jp(i){const n=v('pn'+i).trim();if(!n)return;const np=S.socios.filter(s=>s.pp[i]&&!(s.pl&&s.pl[i])).length,s=S.socios.find(x=>x.num.trim()===n),ok=s&&s.pp[i]&&!(s.pl&&s.pl[i]);S.polla[i]={num:n,ok:true,gan:ok?s.id:null,gname:ok?s.nombre:'',pot:ok?np*S.cfg.polla:0,nopago:s&&!ok?s.nombre:''};sv();R()}
+function rp(i){S.polla[i]={num:'',ok:false,gan:null,gname:'',pot:0,nopago:''};sv();R()}
+function pP(){const C=calc();pdf('polla_'+S.cfg.anio+'.pdf','Polla '+S.cfg.anio,[{h:'Resultados mensuales (valor '+f(S.cfg.polla)+' por socio)',head:['Mes','Pagaron','N° ganador','Resultado'],body:S.polla.map((m,i)=>[MES[i],S.socios.filter(s=>s.pp[i]&&!(s.pl&&s.pl[i])).length+' de '+C.n,m.num||'—',m.ok?(m.gan?'Ganó '+m.gname+': '+f(m.pot):'Sin ganador, pasa al ahorro'):'Pendiente'])},{h:'Pollas pagadas por socio',head:['Socio','N°',...MES.map(m=>m.slice(0,3))],body:C.R.map(r=>[r.s.nombre,r.s.num,...MES.map((_,i)=>r.s.pp[i]?(r.s.pl&&r.s.pl[i]?'Retraso':'Si'):'-')])}])}
+/* PRESTAMOS */
+function vL(C){const l=C.L.find(x=>x.id===selL);return `<div class=card><h3>Cotizador / nuevo préstamo</h3><p class=mu>Interés mensual simple: 3% socios, 4% externos.</p>
+<select id=pt onchange=cot()><option value=s>Socio (3%)</option><option value=e>Externo (4%)</option></select><select id=pb>${S.socios.map(s=>`<option value=${s.id}>${e(s.nombre)}</option>`).join('')}</select><input id=pe placeholder="Nombre externo"><input id=pe2 placeholder="Teléfono externo"><br>
+<input id=qm type=number placeholder="Monto" oninput=cot()><input id=qn type=number placeholder="Meses" value=6 oninput=cot() style="width:90px"> ${dt('qd')}<br><button class=g onclick=cot()>Cotizar</button><button onclick=addL()>Crear préstamo</button><div id=cq></div></div>
+<div class=card><h3>Préstamos</h3>${tb(['Prestatario','Tasa','Monto','Cuota mensual','Abonado','Saldo',''],C.L.map(x=>[e(x.sid?nmS(x.sid):x.nom),x.tasa+'%',f(x.monto),f(x.cuota),f(x.pg),`<b>${f(x.saldo)}</b>`,`<button class=g onclick="selL='${x.id}';R()">Panel</button>`]))}</div>`+(l?pL(l):'')}
+function pL(l){return `<div class=card><h3>Panel del préstamo — ${e(l.sid?nmS(l.sid):l.nom)}</h3>${kp([['Tipo',l.sid?'Socio':'Externo'],['Teléfono',e(l.tel)||'—'],['Desembolso',fd(l.fecha)],['Monto',f(l.monto)],['Tasa mensual',l.tasa+'%'],['Plazo',l.meses+' meses'+(l.me>l.meses?' + '+(l.me-l.meses)+' de mora (interés mensual)':'')],['Interés total',f(l.i)],['Total a pagar',f(l.t)],['CUOTA MENSUAL',f(l.cuota)],['Abonado',f(l.pg)],['Saldo',f(l.saldo),'neg']])}
+<h3>Cuotas mes a mes</h3>${tb(['#','Fecha límite','Cuota','Abonado','Falta','Estado'],sch(l))}
+<h3>Registrar abono</h3>${dt('ad')}<input id=av type=number placeholder="Valor del abono"><button onclick="ab('${l.id}')">Registrar abono</button>
+<h3>Abonos realizados</h3>${tb(['Fecha','Valor',''],l.abonos.map((a,i)=>[fd(a.d),f(a.v),`<button class="g d" onclick="dab('${l.id}',${i})">×</button>`]))}
+<button class="g d" onclick="dl('${l.id}')">Eliminar préstamo</button><button class=g onclick="selL=null;R()">Cerrar</button></div>`}
+function cot(){const m=+v('qm'),n=+v('qn'),t=v('pt')=='s'?3:4;if(!m||!n){cq.innerHTML='';return}const i=m*t/100*n;cq.innerHTML=kp([['Tasa',t+'% mensual'],['Interés total',f(i)],['Total a pagar',f(m+i)],['Cuota mensual',f((m+i)/n)]])}
+function addL(){const m=+v('qm'),n=+v('qn'),s=v('pt')=='s';if(!m||!n||(s&&!v('pb'))||(!s&&!v('pe')))return;const id=uid();S.prestamos.push({id,sid:s?v('pb'):null,nom:s?'':v('pe'),tel:s?'':v('pe2'),tasa:s?3:4,monto:m,meses:n,fecha:v('qd'),abonos:[]});selL=id;sv();R()}
+function ab(id){const x=+v('av');if(!x)return;S.prestamos.find(p=>p.id===id).abonos.push({d:v('ad'),v:x});sv();R()}
+function dab(id,i){S.prestamos.find(p=>p.id===id).abonos.splice(i,1);sv();R()}
+function dl(id){S.prestamos=S.prestamos.filter(p=>p.id!==id);selL=null;sv();R()}
+/* MULTAS */
+function vM(C){const mu=S.multas,m=+S.cfg.multa;return `<div class=card><h3>Multas</h3><p class=mu>Si el socio se pasa del plazo mensual y no abona, se cobra ${f(m)}. La multa no es ahorro: pertenece a la administración. Si un socio no pagó su ahorro antes de terminar el mes, la multa se registra sola.</p>
+<select id=ms>${S.socios.filter(s=>!s.liq).map(s=>`<option value=${s.id}>${e(s.nombre)}</option>`).join('')}</select><select id=mm>${mo()}</select><select id=mt><option>Ahorro vencido</option><option>Polla vencida</option><option>Cuota de préstamo vencida</option></select>${dt('mf')}<button onclick=addM2()>Cobrar multa ${f(m)}</button></div>
+<div class=card>${kp([['Multas registradas',mu.length],['Cobradas (administración)',f(C.mp)],['Pendientes',f(sum(mu.filter(x=>!x.pag).map(()=>m)),'neg')]])}<br>${tb(['Socio','Mes','Motivo','Fecha','Valor','Estado',''],mu.map(x=>[e(nmS(x.sid)),MES[x.mes],e(x.motivo)+(x.auto?' (automática)':''),fd(x.fecha),f(m),x.pag?'Pagada '+fd(x.fpag):'Pendiente',(x.pag?'':`<button onclick="mp2('${x.id}')">Marcar pagada</button>`)+`<button class="g d" onclick="dm('${x.id}')">×</button>`]))}</div>`}
+function addM2(){if(!v('ms'))return;S.multas.push({id:uid(),sid:v('ms'),mes:+v('mm'),motivo:v('mt'),fecha:v('mf'),pag:false});sv();R()}
+function mp2(id){const x=S.multas.find(y=>y.id===id);x.pag=true;x.fpag=hoy();sv();R()}
+function dm(id){const x=S.multas.find(y=>y.id===id);if(x&&x.auto){S.mx=S.mx||[];S.mx.push(x.sid+'|'+x.mes)}S.multas=S.multas.filter(y=>y.id!==id);sv();R()}
+/* LIQUIDACION */
+function vQ(C){const T=a=>sum(C.R.map(r=>r[a])),r=C.R.find(x=>x.s.id===liq);
+return `<div class=card><h3>Liquidación ${S.cfg.anio}</h3><p class=mu>Total = ahorro + polla pasada al ahorro + premios + intereses − préstamos − administración − multas pendientes.</p>${tb(['Socio','Ahorro','Polla','Premios','Intereses','Deuda','Admin.','Multas','A entregar','Estado',''],C.R.map(x=>[e(x.s.nombre),f(x.ah),f(x.pa),f(x.pr),f(x.sh),'-'+f(x.deu),'-'+f(x.ad),'-'+f(x.mu),`<b>${f(x.tot)}</b>`,x.s.liq?'Liquidado':'Activo',`<button class=g onclick="liq='${x.s.id}';cf='';R()">Detalle</button>`]))}</div>`+(r?dQ(r,C):'')}
+function dQ(r,C){const s=r.s,L=!!s.liq,ret=r.mt=='retiro',id=s.id;
+return `<div class=card><h3>Liquidación de ${e(s.nombre)} · polla N° ${e(s.num)||'—'}</h3>
+${L?`<p><span class=tag>Liquidado</span> el ${fd(s.liq.fecha)} · ${ret?'Retiro voluntario':'Fin de año'}</p>`:`<select onchange="mot['${id}']=this.value;R()"><option value=fin ${ret?'':'selected'}>Liquidación de fin de año</option><option value=retiro ${ret?'selected':''}>Retiro voluntario (sin intereses)</option></select>`}
+<h3>1. Ahorro y polla mes a mes</h3>${tb(['Mes','Ahorro del mes','Fechas del ahorro','Polla pagada el','Resultado de la polla'],mm(r).map(x=>x.map(e)))}
+<p>Ahorro total: <b>${f(r.ah)}</b> · Pollas pagadas: <b>${f(r.pollas)}</b> · Polla pasada al ahorro: <b>${f(r.pa)}</b> · Premios ganados: <b>${f(r.pr)}</b></p>
+<h3>2. Ganancia por intereses</h3>${ret?'<p>Retiro voluntario: no recibe intereses. Se entrega el ahorro, las pollas pasadas al ahorro y las pollas ganadas.</p>':''}
+<p>Total recaudado en intereses: <b>${f(C.pool)}</b> ÷ ${C.shN} socios = <b>${f(C.sh)}</b> por socio. A ${e(s.nombre)} le corresponde: <b>${f(r.sh)}</b></p>
+<h3>3. Resumen a liquidar</h3>${tb(['Concepto','Valor'],[['Ahorros',f(r.ah)],['Polla pasada al ahorro',f(r.pa)],['Premios de polla',f(r.pr)],['Ganancia por intereses',f(r.sh)],['Préstamos pendientes','-'+f(r.deu)],['Administración (anual)','-'+f(r.ad)],['Multas pendientes','-'+f(r.mu)],['<b>TOTAL A ENTREGAR</b>',`<span class=big>${f(r.tot)}</span>`]])}<br>
+${L?`<button onclick="pQ('${id}')">⬇ Descargar liquidación completa en PDF</button>`:(cf=='L'+id?`<button class=d onclick="doL('${id}')">Confirmar liquidación</button><button class=g onclick="cf='';R()">Cancelar</button>`:`<button onclick="cf='L${id}';R()">Liquidar socio</button><button disabled>PDF (se habilita al liquidar)</button>`)}
+${L?(cf=='D'+id?`<button class=d onclick="doD('${id}')">Confirmar eliminación</button><button class=g onclick="cf='';R()">Cancelar</button>`:`<button class="g d" onclick="cf='D${id}';R()">Eliminar socio</button>`):'<button class="g d" disabled>Eliminar socio (disponible tras liquidar)</button>'}</div>`}
+function doL(id){const r=calc().R.find(x=>x.s.id===id),s=r.s;s.liq={motivo:r.mt,fecha:hoy(),snap:{ah:r.ah,pa:r.pa,pr:r.pr,sh:r.sh,deu:r.deu,ad:r.ad,mu:r.mu,tot:r.tot}};S.multas.forEach(m=>{if(m.sid===id&&!m.pag){m.pag=true;m.fpag=hoy()}});cf='';sv();R()}
+function doD(id){const s=S.socios.find(x=>x.id===id);S.prestamos.forEach(p=>{if(p.sid===id){p.sid=null;p.nom=s.nombre}});S.multas=S.multas.filter(m=>m.sid!==id);S.socios=S.socios.filter(x=>x.id!==id);liq=null;sel=null;cf='';sv();R()}
+function pQ(id){const C=calc(),r=C.R.find(x=>x.s.id===id),s=r.s,ret=r.mt=='retiro';pdf('liquidacion_'+s.nombre.replace(/\s+/g,'_')+'.pdf','Liquidación de '+s.nombre,[
+{h:'Datos',body:[['Socio',s.nombre],['N° de polla',s.num||'—'],['Tipo de liquidación',ret?'Retiro voluntario (sin intereses)':'Fin de año'],['Fecha de liquidación',fd(s.liq.fecha)]]},
+{h:'Ahorro y polla mes a mes',head:['Mes','Ahorro','Fechas ahorro','Polla pagada','Resultado polla'],body:mm(r)},
+
+{h:'Cálculo de intereses',body:[['Total recaudado en intereses',f(C.pool)],['Socios que participan',C.shN],['Por socio',f(C.sh)],['Le corresponde a '+s.nombre,f(r.sh)]]},
+{h:'Resumen a liquidar',body:[['Ahorros',f(r.ah)],['Polla pasada al ahorro',f(r.pa)],['Premios de polla',f(r.pr)],['Ganancia por intereses',f(r.sh)],['Préstamos pendientes','-'+f(r.deu)],['Administración anual','-'+f(r.ad)],['Multas pendientes','-'+f(r.mu)],['TOTAL A ENTREGAR',f(r.tot)]]}])}
+/* CONFIG */
+function vF(){return `<div class=card><h3>Configuración</h3>Año <input id=ca type=number value=${S.cfg.anio} style="width:90px"> Polla por socio <input id=cp type=number value=${S.cfg.polla}> Administración anual por socio <input id=cd type=number value=${S.cfg.admin}> Multa <input id=cm type=number value=${S.cfg.multa}> Primer mes de cobro <select id=ci>${MES.map((m,i)=>`<option value=${i} ${i==S.cfg.ini?'selected':''}>${m}</option>`).join('')}</select><button onclick=gc()>Guardar</button></div>
+<div class=card><h3>Respaldo de datos</h3><p class=mu>Tus datos se guardan automáticamente en Supabase. Aquí puedes generar un respaldo en texto o restaurar uno (restaurar reemplaza los datos actuales).</p><button onclick=ex()>Generar respaldo</button><button class=g onclick=im()>Restaurar desde texto</button><button class=g onclick=recargar()>Recargar desde la nube</button><br><textarea id=bk rows=5 style="width:100%"></textarea></div>`}
+function gc(){S.cfg={...S.cfg,anio:+v('ca'),polla:+v('cp'),admin:+v('cd'),multa:+v('cm'),ini:+v('ci')};sv();R()}
+function ex(){bk.value=JSON.stringify(S)}
+function im(){try{const o=normLegacy(JSON.parse(bk.value));if(!confirm('Esto reemplazará todos los datos actuales por los del respaldo. ¿Continuar?'))return;S=o;sv();R()}catch(x){alert('Respaldo no válido')}}
+boot();
+(function(){const D={
+tree:`<polygon points='0,-22 14,-4 6,-4 18,12 -18,12 -6,-4 -14,-4' fill='#5f7a50' stroke='#8a5a44' stroke-width='1.2'/><rect x='-4' y='12' width='8' height='8' fill='#b57a4a'/><circle cy='-25' r='4' fill='#e8c36a'/><circle cx='-6' cy='0' r='2.3' fill='#c0292f'/><circle cx='7' cy='7' r='2.3' fill='#c0292f'/><circle cx='1' cy='-10' r='2' fill='#e8c36a'/>`,
+gift:`<rect x='-12' y='-10' width='24' height='20' fill='#f7e3cf' stroke='#8a5a44'/><rect x='-3' y='-10' width='6' height='20' fill='#c0292f'/><ellipse cx='-6' cy='-14' rx='6' ry='4' fill='#c0292f'/><ellipse cx='6' cy='-14' rx='6' ry='4' fill='#c0292f'/>`,
+santa:`<circle r='14' fill='#fff3e4' stroke='#b89a80'/><path d='M-13-5C-13-24 6-28 13-12L8-5z' fill='#c0292f'/><circle cx='14' cy='-12' r='4.5' fill='#fff' stroke='#b89a80'/><rect x='-14' y='-8' width='26' height='6' rx='3' fill='#fff' stroke='#b89a80'/><circle cx='-6' cy='4' r='3' fill='#f4b6a8'/><circle cx='6' cy='4' r='3' fill='#f4b6a8'/><circle cx='-4' cy='0' r='1.2' fill='#5a3b30'/><circle cx='4' cy='0' r='1.2' fill='#5a3b30'/><circle cy='4' r='1.8' fill='#e0605a'/>`,
+ginger:`<circle cy='-12' r='7' fill='#c98a4b'/><rect x='-9' y='-6' width='18' height='17' rx='6' fill='#c98a4b'/><rect x='-17' y='-4' width='34' height='7' rx='3.5' fill='#c98a4b'/><rect x='-9' y='8' width='7' height='9' rx='3' fill='#c98a4b'/><rect x='2' y='8' width='7' height='9' rx='3' fill='#c98a4b'/><circle cx='-2.5' cy='-13' r='1' fill='#5a3b30'/><circle cx='2.5' cy='-13' r='1' fill='#5a3b30'/><polygon points='0,-5 -5,-8 -5,-2' fill='#c0292f'/><polygon points='0,-5 5,-8 5,-2' fill='#c0292f'/>`,
+cane:`<path d='M-6 20V-6a8 8 0 0 1 16 0' fill='none' stroke='#fff' stroke-width='6'/><path d='M-6 20V-6a8 8 0 0 1 16 0' fill='none' stroke='#c0292f' stroke-width='6' stroke-dasharray='4 4'/><ellipse cx='-9' cy='-12' rx='5' ry='3' fill='#c0292f'/><ellipse cx='-1' cy='-12' rx='5' ry='3' fill='#c0292f'/>`,
+snow:`<g stroke='#c0292f' stroke-width='1.6' stroke-linecap='round'><path d='M0-12V12M-10-6L10 6M-10 6L10-6'/></g>`};
+const o=[['tree',45,55,1],['santa',150,40,1],['gift',225,95,1],['ginger',60,165,1,-8],['cane',150,150,1,12],['snow',225,200,1],['snow',105,95,.8],['tree',140,235,.8],['gift',25,235,.8],['santa',230,15,.6],['snow',20,110,.7]];
+let s=`<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'>`+o.map(a=>`<g transform='translate(${a[1]} ${a[2]}) rotate(${a[4]||0}) scale(${a[3]})'>${D[a[0]]}</g>`).join('');
+[[100,20],[190,70],[30,35],[200,130],[95,190],[190,185],[70,115],[245,250],[125,160]].forEach(p=>{s+=`<circle cx='${p[0]}' cy='${p[1]}' r='1.8' fill='#c0292f'/>`});s+='</svg>';
+document.documentElement.style.setProperty('--pat',"url('data:image/svg+xml,"+encodeURIComponent(s).replace(/'/g,'%27')+"')");
+const n=document.createElement('div');n.className='snow';for(let i=0;i<16;i++){const x=document.createElement('i');x.textContent='❄';x.style.cssText=`left:${Math.random()*100}%;font-size:${10+Math.random()*14}px;animation-duration:${9+Math.random()*10}s;animation-delay:-${Math.random()*14}s`;n.appendChild(x)}document.body.appendChild(n)})();
+</script></body></html>
